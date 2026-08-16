@@ -379,6 +379,89 @@
         width: min(380px, calc(100% - 24px));
       }
     }
+
+    /* ═══════════════════════════════════════════════════════════
+       MOBILE (≤700px) — panel becomes a slide-up sheet, filters
+       become a drawer, touch targets grow.
+    ═══════════════════════════════════════════════════════════ */
+    #filters-toggle-btn {
+      display: none;
+      position: absolute; top: 56px; right: 12px; z-index: 520;
+      align-items: center; gap: 6px;
+      background: var(--bg-card); border: 1px solid var(--border-mid);
+      color: var(--text-secondary);
+      font-size: 12px; font-family: var(--font-mono);
+      padding: 8px 12px; border-radius: 6px; cursor: pointer;
+    }
+    #filters-toggle-btn.active { border-color: var(--accent); color: var(--text-primary); }
+    #filters-backdrop {
+      display: none;
+      position: fixed; inset: 0; z-index: 1100;
+      background: rgba(0,0,0,0.5);
+    }
+    #filters-backdrop.visible { display: block; }
+    .panel-drag-handle { display: none; }
+
+    @media (max-width: 700px) {
+      #app {
+        grid-template-columns: 1fr !important;
+      }
+
+      /* ── Header: keep one row, let stats scroll instead of overflow ── */
+      #header { padding: 0 12px; gap: 10px; overflow: hidden; }
+      .logo { min-width: 0; flex-shrink: 1; }
+      .logo > div { min-width: 0; overflow: hidden; }
+      .logo-title {
+        font-size: 13px; white-space: nowrap;
+        overflow: hidden; text-overflow: ellipsis;
+      }
+      .logo-sub { display: none; }
+      #stats-bar {
+        gap: 12px; overflow-x: auto; -webkit-overflow-scrolling: touch;
+        scrollbar-width: none; padding-right: 4px;
+      }
+      #stats-bar::-webkit-scrollbar { display: none; }
+      .stat-chip { flex-shrink: 0; }
+
+      /* ── Side panel becomes a full-screen sheet over the map ── */
+      #panel {
+        position: fixed;
+        top: var(--header-height); left: 0; right: 0; bottom: 0;
+        z-index: 1200;
+        border-left: none; border-top: 1px solid var(--border);
+        transform: translateY(100%);
+        transition: transform 0.28s ease;
+      }
+      #app.panel-expanded #panel { transform: translateY(0); }
+      .panel-drag-handle {
+        display: block; width: 36px; height: 4px; border-radius: 2px;
+        background: var(--border-mid); margin: 8px auto 0;
+      }
+
+      /* ── Filter grid becomes a bottom drawer ── */
+      #map-filters {
+        position: fixed; top: auto; left: 0; right: 0; bottom: 0;
+        z-index: 1150;
+        grid-template-columns: repeat(2, 1fr);
+        width: 100%; max-width: none;
+        max-height: 70vh; overflow-y: auto;
+        border-radius: 12px 12px 0 0;
+        transform: translateY(100%);
+        transition: transform 0.28s ease;
+        box-shadow: 0 -8px 24px rgba(0,0,0,0.35);
+      }
+      #map-filters.open { transform: translateY(0); }
+      #filter-reset { grid-column: 1 / -1; }
+
+      #filters-toggle-btn { display: flex; }
+
+      /* ── Legend: smaller, clear the attribution strip ── */
+      #legend { bottom: 40px; padding: 8px 10px; min-width: 0; font-size: 10px; }
+      .legend-item { font-size: 10px; }
+
+      #basemap-toggle { top: 8px; right: 8px; }
+      #filters-toggle-btn { top: 52px; right: 8px; }
+    }
   </style>
 </head>
 <body>
@@ -422,6 +505,14 @@
       <button class="toggle-btn active" id="btn-street" onclick="setBasemap('street')">Street map</button>
       <button class="toggle-btn"        id="btn-aerial" onclick="setBasemap('aerial')">Aerial 2018</button>
     </div>
+
+    <button id="filters-toggle-btn" type="button" onclick="toggleFilters()">
+      <svg width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M3 4h18M6 12h12M10 20h4" />
+      </svg>
+      Filters
+    </button>
+    <div id="filters-backdrop" onclick="closeFilters()"></div>
 
     <div id="map-filters">
       <div class="filter-group">
@@ -506,6 +597,7 @@
     </div>
 
     <div id="panel-content">
+      <div class="panel-drag-handle"></div>
       <div id="parcel-header">
         <button class="back-btn" onclick="clearSelection()">
           <svg width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -859,10 +951,13 @@ function setBasemap(mode) {
 // ─────────────────────────────────────────────────────────────────
 // PARCEL MARKERS
 // ─────────────────────────────────────────────────────────────────
+const isMobileViewport = () => window.matchMedia("(max-width: 700px)").matches;
+
 function circleOpts(status, selected) {
   const color = STATUS_COLORS[status] || STATUS_DEFAULT_COLOR;
+  const base = isMobileViewport() ? 11 : 7;
   return {
-    radius:      selected ? 10 : 7,
+    radius:      selected ? base + 3 : base,
     fillColor:   color,
     color:       selected ? "#FFFFFF" : "rgba(255,255,255,0.3)",
     weight:      selected ? 2.5 : 1.5,
@@ -890,6 +985,7 @@ function addParcelMarkers(parcels) {
 // ─────────────────────────────────────────────────────────────────
 function selectParcel(idx) {
   const parcel = parcels[idx];
+  closeFilters();
   document.getElementById("app").classList.add("panel-expanded");
   if (selectedIdx !== null) markers[selectedIdx].setStyle(circleOpts(parcels[selectedIdx].status, false));
   selectedIdx = idx;
@@ -1010,6 +1106,24 @@ function updateStatBar(parcels) {
   } else {
     totalEl.textContent = `${parcels.length}/${markers.length}`;
   }
+}
+
+// ─────────────────────────────────────────────────────────────────
+// MOBILE FILTER DRAWER
+// ─────────────────────────────────────────────────────────────────
+function openFilters() {
+  document.getElementById("map-filters").classList.add("open");
+  document.getElementById("filters-backdrop").classList.add("visible");
+  document.getElementById("filters-toggle-btn").classList.add("active");
+}
+function closeFilters() {
+  document.getElementById("map-filters").classList.remove("open");
+  document.getElementById("filters-backdrop").classList.remove("visible");
+  document.getElementById("filters-toggle-btn").classList.remove("active");
+}
+function toggleFilters() {
+  if (document.getElementById("map-filters").classList.contains("open")) closeFilters();
+  else openFilters();
 }
 
 function setupFilters(allParcels) {
