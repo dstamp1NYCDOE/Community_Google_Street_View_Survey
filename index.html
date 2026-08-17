@@ -14,6 +14,10 @@
   <!-- Leaflet — open source, no key needed -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- Leaflet.markercluster — open source, no key needed -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 
   <!-- ═══════════════════════════════════════════════════════════════
        ██████████████████████████████████████████████████████████████
@@ -151,6 +155,22 @@
     .stat-chip span   { color: var(--text-secondary); }
     .stat-chip strong { color: var(--text-primary); font-weight: 500; }
 
+    #next-pending-btn {
+      display: flex; align-items: center; justify-content: center;
+      width: 20px; height: 20px; border-radius: 5px; flex-shrink: 0;
+      background: var(--bg-card); border: 1px solid var(--border-mid);
+      color: var(--text-secondary); cursor: pointer;
+    }
+    #next-pending-btn:hover { color: var(--text-primary); border-color: var(--accent); }
+
+    .visited-chip {
+      display: none; align-items: center; gap: 4px;
+      font-size: 11px; font-family: var(--font-mono); color: #10B981;
+      background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.3);
+      padding: 2px 8px; border-radius: 4px;
+    }
+    .visited-chip.visible { display: flex; }
+
     /* ── Map ────────────────────────────────────────────────── */
     #map-container { position: relative; overflow: hidden; }
     #map { width: 100%; height: 100%; }
@@ -173,6 +193,107 @@
       color: var(--text-muted) !important; font-size: 10px !important;
     }
     .leaflet-control-attribution a { color: var(--text-muted) !important; }
+
+    /* Parcel marker icons (SVG shapes — shape + color encode status, not color alone) */
+    .parcel-div-icon { background: transparent; border: none; }
+    .cluster-icon-wrapper { background: transparent; border: none; }
+    .cluster-badge {
+      display: flex; align-items: center; justify-content: center;
+      background: var(--accent); color: #fff; border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.5);
+      font-family: var(--font-mono); font-weight: 600;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.35);
+    }
+
+    /* Search box */
+    #search-box {
+      position: absolute; top: 82px; left: 12px; z-index: 510;
+      width: min(260px, calc(100% - 24px));
+      background: var(--bg-panel); border: 1px solid var(--border-mid);
+      border-radius: 8px; box-shadow: 0 8px 18px rgba(0,0,0,0.22);
+      overflow: hidden;
+    }
+    .search-input-row { display: flex; align-items: center; gap: 8px; padding: 8px 10px; }
+    .search-input-row svg { flex-shrink: 0; color: var(--text-muted); }
+    #search-input {
+      flex: 1; min-width: 0; background: none; border: none; outline: none;
+      color: var(--text-primary); font-family: var(--font-mono); font-size: 12px;
+    }
+    #search-input::placeholder { color: var(--text-muted); }
+    #search-clear-btn {
+      display: none; background: none; border: none; color: var(--text-muted);
+      cursor: pointer; font-size: 13px; padding: 2px 4px; line-height: 1;
+    }
+    #search-clear-btn.visible { display: block; }
+    #search-results { display: none; max-height: 240px; overflow-y: auto; border-top: 1px solid var(--border); }
+    #search-results.visible { display: block; }
+    .search-result-item {
+      padding: 8px 10px; cursor: pointer; font-size: 11px; font-family: var(--font-mono);
+      color: var(--text-secondary); border-bottom: 1px solid var(--border);
+    }
+    .search-result-item:last-child { border-bottom: none; }
+    .search-result-item:hover, .search-result-item.active { background: var(--bg-card); color: var(--text-primary); }
+    .search-result-item .addr { color: var(--text-primary); display: block; margin-bottom: 2px; }
+    .search-empty { padding: 10px; font-size: 11px; color: var(--text-muted); font-family: var(--font-mono); }
+
+    /* Locate-me button */
+    #locate-btn {
+      position: absolute; bottom: 24px; right: 12px; z-index: 500;
+      width: 40px; height: 40px; border-radius: 50%;
+      background: var(--bg-card); border: 1px solid var(--border-mid); color: var(--text-secondary);
+      display: flex; align-items: center; justify-content: center; cursor: pointer;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.25); transition: color 0.15s, border-color 0.15s;
+    }
+    #locate-btn:hover { color: var(--text-primary); }
+    #locate-btn.active { color: var(--accent); border-color: var(--accent); }
+    #locate-btn.loading { animation: spin 1s linear infinite; }
+
+    /* Toast */
+    #toast {
+      position: fixed; bottom: 24px; left: 50%; z-index: 2000;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--bg-card); border: 1px solid var(--border-mid); color: var(--text-primary);
+      padding: 10px 16px; border-radius: 8px; font-size: 12px; font-family: var(--font-mono);
+      max-width: min(400px, calc(100% - 32px)); text-align: center;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.35);
+      opacity: 0; pointer-events: none; transition: opacity 0.25s, transform 0.25s;
+    }
+    #toast.visible { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* Data-fallback banner (generalized live-fetch-failure / demo-data notice) */
+    #data-warning-banner {
+      display: none; position: absolute; top: 60px; left: 50%; z-index: 700;
+      transform: translateX(-50%); max-width: 480px; width: calc(100% - 24px);
+    }
+    .data-warning-box {
+      border-radius: 8px; padding: 12px 16px; font-size: 12px; font-family: var(--font-mono); line-height: 1.6;
+    }
+    .data-warning-box strong { display: block; margin-bottom: 4px; }
+    #data-warning-banner.error .data-warning-box { background: #7C2D12; border: 1px solid #EF4444; color: #FCA5A5; }
+    #data-warning-banner.error .data-warning-box strong { color: #FEE2E2; }
+    #data-warning-banner.info .data-warning-box { background: var(--accent-light); border: 1px solid rgba(79,110,247,0.3); color: #A3B4FC; }
+    #data-warning-banner.info .data-warning-box strong { color: #C7D2FE; }
+
+    /* Empty-state overlay when filters match nothing */
+    #filter-empty-state {
+      display: none; position: absolute; top: 50%; left: 50%; z-index: 550;
+      transform: translate(-50%, -50%); text-align: center;
+      background: var(--bg-panel); border: 1px solid var(--border-mid); border-radius: 10px;
+      padding: 20px 24px; max-width: min(280px, calc(100% - 40px));
+    }
+    #filter-empty-state p { font-size: 12px; color: var(--text-secondary); margin-bottom: 12px; line-height: 1.6; }
+    #filter-empty-state button {
+      background: var(--accent); color: #fff; border: none; border-radius: 6px;
+      padding: 8px 16px; font-size: 12px; font-family: var(--font-sans); cursor: pointer;
+    }
+
+    /* Filters-toggle badge (active-filter count) */
+    .filters-badge {
+      background: #EF4444; color: #fff; font-size: 9px; font-weight: 600;
+      min-width: 15px; height: 15px; border-radius: 8px;
+      display: none; align-items: center; justify-content: center; padding: 0 3px;
+    }
+    .filters-badge.visible { display: flex; }
 
     /* Basemap toggle */
     #basemap-toggle {
@@ -485,6 +606,11 @@
       <div class="stat-chip">
         <div class="stat-dot" style="background:#F59E0B"></div>
         <strong id="count-pending">0</strong><span>pending</span>
+        <button id="next-pending-btn" type="button" title="Jump to nearest pending parcel" onclick="jumpToNextPending()">
+          <svg width="10" height="10" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
+          </svg>
+        </button>
       </div>
       <div class="stat-chip">
         <div class="stat-dot" style="background:#EF4444"></div>
@@ -511,8 +637,33 @@
         <path stroke-linecap="round" stroke-linejoin="round" d="M3 4h18M6 12h12M10 20h4" />
       </svg>
       Filters
+      <span id="filters-active-badge" class="filters-badge">0</span>
     </button>
     <div id="filters-backdrop" onclick="closeFilters()"></div>
+
+    <!-- Address / BBL search -->
+    <div id="search-box">
+      <div class="search-input-row">
+        <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-4.34-4.34M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z" />
+        </svg>
+        <input id="search-input" type="text" placeholder="Search address or BBL…" autocomplete="off" />
+        <button id="search-clear-btn" type="button" title="Clear search">✕</button>
+      </div>
+      <div id="search-results"></div>
+    </div>
+
+    <!-- Locate me -->
+    <button id="locate-btn" type="button" title="Find my location" onclick="locateMe()">
+      <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 19v2M12 3v2M5 12H3M21 12h-2M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z" />
+      </svg>
+    </button>
+
+    <div id="filter-empty-state">
+      <p>No parcels match the current filters.</p>
+      <button type="button" onclick="resetFilters()">Reset filters</button>
+    </div>
 
     <div id="map-filters">
       <div class="filter-group">
@@ -567,6 +718,14 @@
       <p id="map-loading-msg">Loading parcel data…</p>
     </div>
 
+    <!-- Generalized banner: shown for demo-data mode or a failed live fetch -->
+    <div id="data-warning-banner">
+      <div class="data-warning-box">
+        <strong id="data-warning-title">⚠ Notice</strong>
+        <span id="data-warning-text"></span>
+      </div>
+    </div>
+
     <!-- Shown only when served from file:// -->
     <div id="file-protocol-warning" style="display:none;position:absolute;top:60px;left:50%;transform:translateX(-50%);z-index:700;max-width:480px;width:calc(100% - 24px)">
       <div style="background:#7C2D12;border:1px solid #EF4444;border-radius:8px;padding:14px 16px;font-size:12px;font-family:var(--font-mono);color:#FCA5A5;line-height:1.7">
@@ -581,6 +740,8 @@
       </div>
     </div>
   </div>
+
+  <div id="toast"></div>
 
   <!-- ── Side panel ────────────────────────────────────────── -->
   <aside id="panel">
@@ -609,6 +770,7 @@
         <div id="parcel-meta">
           <span class="meta-chip" id="parcel-bbl">BBL: –</span>
           <span class="status-badge pending" id="parcel-status">Pending</span>
+          <span class="visited-chip" id="parcel-visited-chip">✓ Already surveyed (this device)</span>
         </div>
       </div>
 
@@ -696,10 +858,13 @@ const SAMPLE_PARCELS = [
 // STATE
 // ─────────────────────────────────────────────────────────────────
 let map;
+let clusterGroup;
 let markers      = [];
 let parcels      = [];
 let selectedIdx  = null;
 let selectedRing = null;
+let userLocationMarker = null;
+let userAccuracyCircle = null;
 
 const LANDUSE_LABELS = {
   "01": "One & two family homes",
@@ -739,6 +904,7 @@ let currentBasemap = "street"; // "street" | "aerial"
 async function loadParcels() {
   if (GOOGLE_SHEET_ID === "YOUR_GOOGLE_SHEET_ID_HERE") {
     console.info("Using sample parcel data. Set GOOGLE_SHEET_ID to load live data.");
+    showDataBanner("Showing sample data — set GOOGLE_SHEET_ID to load live parcels.", "info");
     return SAMPLE_PARCELS;
   }
 
@@ -811,6 +977,7 @@ async function loadParcels() {
     }).filter(p => p.lat && p.lng);
   } catch (err) {
     console.error("Failed to load Google Sheet — using sample data.", err);
+    showDataBanner("Couldn't load live parcel data — showing sample data instead. Check your connection and reload to try again.", "error");
     return SAMPLE_PARCELS;
   }
 }
@@ -937,47 +1104,108 @@ function setBasemap(mode) {
     map.removeLayer(layerLabel);
     layerAerial.addTo(map);
     layerAerialLabel.addTo(map);
-    // Bring markers to front so they sit above tiles
-    markers.forEach(m => m.bringToFront());
   } else {
     map.removeLayer(layerAerial);
     map.removeLayer(layerAerialLabel);
     layerBasemap.addTo(map);
     layerLabel.addTo(map);
-    markers.forEach(m => m.bringToFront());
   }
+  // Markers render in Leaflet's markerPane, which sits above tilePane by
+  // default, so no z-order fixup is needed when swapping tile layers.
 }
 
 // ─────────────────────────────────────────────────────────────────
 // PARCEL MARKERS
+// Rendered as SVG shapes (not plain circles) so status is encoded by
+// shape + color together — color alone isn't readable for colorblind
+// users. Icon-based markers (vs. the old circleMarkers) are also what
+// Leaflet.markercluster expects.
 // ─────────────────────────────────────────────────────────────────
 const isMobileViewport = () => window.matchMedia("(max-width: 700px)").matches;
 
-function circleOpts(status, selected) {
-  const color = STATUS_COLORS[status] || STATUS_DEFAULT_COLOR;
-  const base = isMobileViewport() ? 11 : 7;
-  return {
-    radius:      selected ? base + 3 : base,
-    fillColor:   color,
-    color:       selected ? "#FFFFFF" : "rgba(255,255,255,0.3)",
-    weight:      selected ? 2.5 : 1.5,
-    opacity:     1,
-    fillOpacity: selected ? 1 : 0.85,
-  };
+const STATUS_SHAPE = {
+  pending:     "circle",
+  completed:   "square",
+  flagged:     "triangle",
+  in_progress: "diamond",
+};
+
+function shapeMarkup(status, s, strokeColor, strokeWidth, fillColor) {
+  const c = s / 2;
+  const pad = strokeWidth / 2 + 1;
+  const shape = STATUS_SHAPE[status];
+  if (shape === "square") {
+    return `<rect x="${pad}" y="${pad}" width="${s - 2 * pad}" height="${s - 2 * pad}" rx="3" fill="${fillColor}" stroke="${strokeColor}" stroke-width="${strokeWidth}" />`;
+  }
+  if (shape === "triangle") {
+    return `<polygon points="${c},${pad} ${pad},${s - pad} ${s - pad},${s - pad}" fill="${fillColor}" stroke="${strokeColor}" stroke-width="${strokeWidth}" stroke-linejoin="round" />`;
+  }
+  if (shape === "diamond") {
+    return `<polygon points="${c},${pad} ${s - pad},${c} ${c},${s - pad} ${pad},${c}" fill="${fillColor}" stroke="${strokeColor}" stroke-width="${strokeWidth}" stroke-linejoin="round" />`;
+  }
+  // "pending" (circle) and unknown/default status both render as a circle;
+  // unknown gets a dashed stroke so it doesn't read as "pending".
+  const dash = shape ? "" : `stroke-dasharray="2,2"`;
+  return `<circle cx="${c}" cy="${c}" r="${c - pad}" fill="${fillColor}" stroke="${strokeColor}" stroke-width="${strokeWidth}" ${dash} />`;
+}
+
+function buildMarkerIcon(parcel, selected) {
+  const mobile = isMobileViewport();
+  const base = mobile ? 22 : 15;
+  const s = selected ? base + 7 : base;
+  const strokeColor = selected ? "#FFFFFF" : "rgba(255,255,255,0.35)";
+  const strokeWidth = selected ? 2.5 : 1.5;
+  const fillColor = STATUS_COLORS[parcel.status] || STATUS_DEFAULT_COLOR;
+  const pad = 2;
+  const box = s + pad * 2;
+  const visitedBadge = isVisited(parcel.bbl)
+    ? `<circle cx="${s - 1}" cy="1" r="3.5" fill="#fff" stroke="${fillColor}" stroke-width="1.5" />`
+    : "";
+  const svg = `<svg width="${box}" height="${box}" viewBox="0 0 ${box} ${box}" style="overflow:visible">` +
+    `<g transform="translate(${pad},${pad})">${shapeMarkup(parcel.status, s, strokeColor, strokeWidth, fillColor)}${visitedBadge}</g>` +
+    `</svg>`;
+  return L.divIcon({
+    html: svg,
+    className: "parcel-div-icon",
+    iconSize: [box, box],
+    iconAnchor: [box / 2, box / 2],
+  });
+}
+
+function refreshMarkerIcon(idx) {
+  markers[idx].setIcon(buildMarkerIcon(parcels[idx], idx === selectedIdx));
 }
 
 function addParcelMarkers(parcels) {
+  clusterGroup = L.markerClusterGroup({
+    maxClusterRadius: 50,
+    spiderfyOnMaxZoom: true,
+    showCoverageOnHover: false,
+    disableClusteringAtZoom: 19,
+    iconCreateFunction: (cluster) => {
+      const count = cluster.getChildCount();
+      const size = count < 10 ? 32 : count < 50 ? 40 : 48;
+      return L.divIcon({
+        html: `<div class="cluster-badge" style="width:${size}px;height:${size}px">${count}</div>`,
+        className: "cluster-icon-wrapper",
+        iconSize: [size, size],
+      });
+    },
+  });
+
   markers = parcels.map((parcel, idx) => {
-    const m = L.circleMarker([parcel.lat, parcel.lng], circleOpts(parcel.status, false));
+    const m = L.marker([parcel.lat, parcel.lng], { icon: buildMarkerIcon(parcel, false) });
     m.bindTooltip(
       `<div style="font-weight:500;margin-bottom:2px">${parcel.address}</div>` +
       `<div style="color:var(--text-muted)">BBL: ${parcel.bbl} · ${capitalizeStatus(parcel.status)}</div>`,
       { sticky: true, offset: [10, 0], direction: "right" }
     );
     m.on("click", () => selectParcel(idx));
-    m.addTo(map);
+    clusterGroup.addLayer(m);
     return m;
   });
+
+  map.addLayer(clusterGroup);
 }
 
 // ─────────────────────────────────────────────────────────────────
@@ -987,10 +1215,13 @@ function selectParcel(idx) {
   const parcel = parcels[idx];
   closeFilters();
   document.getElementById("app").classList.add("panel-expanded");
-  if (selectedIdx !== null) markers[selectedIdx].setStyle(circleOpts(parcels[selectedIdx].status, false));
+  if (selectedIdx !== null) {
+    markers[selectedIdx].setIcon(buildMarkerIcon(parcels[selectedIdx], false));
+    markers[selectedIdx].setZIndexOffset(0);
+  }
   selectedIdx = idx;
-  markers[idx].setStyle(circleOpts(parcel.status, true));
-  markers[idx].bringToFront();
+  markers[idx].setIcon(buildMarkerIcon(parcel, true));
+  markers[idx].setZIndexOffset(1000);
 
   // High-contrast ring so the active parcel is obvious on dense blocks.
   if (selectedRing) map.removeLayer(selectedRing);
@@ -1003,13 +1234,13 @@ function selectParcel(idx) {
     interactive: false,
   }).addTo(map);
   selectedRing.bringToFront();
-  markers[idx].bringToFront();
 
   document.getElementById("parcel-address").textContent = parcel.address;
   document.getElementById("parcel-bbl").textContent     = `BBL: ${parcel.bbl}`;
   const badge = document.getElementById("parcel-status");
   badge.textContent = capitalizeStatus(parcel.status);
   badge.className   = `status-badge ${parcel.status}`;
+  document.getElementById("parcel-visited-chip").classList.toggle("visible", isVisited(parcel.bbl));
 
   document.getElementById("info-borough").textContent = parcel.borough || "Manhattan";
   document.getElementById("info-block").textContent   = parcel.block   || "–";
@@ -1032,7 +1263,13 @@ function selectParcel(idx) {
   iframe.src = svUrl;
 
   const formUrl = buildFormUrl(parcel);
-  document.getElementById("open-form-btn").href          = formUrl;
+  const openFormBtn = document.getElementById("open-form-btn");
+  openFormBtn.href = formUrl;
+  openFormBtn.onclick = () => {
+    markVisited(parcel.bbl);
+    refreshMarkerIcon(idx);
+    document.getElementById("parcel-visited-chip").classList.add("visible");
+  };
   document.getElementById("prefill-url-text").textContent = formUrl;
 
   document.getElementById("panel-empty").style.display = "none";
@@ -1041,7 +1278,8 @@ function selectParcel(idx) {
 
 function clearSelection() {
   if (selectedIdx !== null) {
-    markers[selectedIdx].setStyle(circleOpts(parcels[selectedIdx].status, false));
+    markers[selectedIdx].setIcon(buildMarkerIcon(parcels[selectedIdx], false));
+    markers[selectedIdx].setZIndexOffset(0);
     selectedIdx = null;
   }
   if (selectedRing) {
@@ -1152,13 +1390,7 @@ function setupFilters(allParcels) {
   yearSel.addEventListener("change", onChange);
   preservationSel.addEventListener("change", onChange);
 
-  resetBtn.addEventListener("click", () => {
-    statusSel.value = "all";
-    landuseSel.value = "all";
-    yearSel.value = "all";
-    preservationSel.value = "all";
-    applyFilters();
-  });
+  resetBtn.addEventListener("click", resetFilters);
 }
 
 function applyFilters() {
@@ -1196,17 +1428,31 @@ function applyFilters() {
 
     if (visible) {
       visibleParcels.push(parcel);
-      if (!map.hasLayer(marker)) marker.addTo(map);
-    } else if (map.hasLayer(marker)) {
-      map.removeLayer(marker);
+      if (!clusterGroup.hasLayer(marker)) clusterGroup.addLayer(marker);
+    } else if (clusterGroup.hasLayer(marker)) {
+      clusterGroup.removeLayer(marker);
     }
   });
 
-  if (selectedIdx !== null && !map.hasLayer(markers[selectedIdx])) {
+  if (selectedIdx !== null && !clusterGroup.hasLayer(markers[selectedIdx])) {
     clearSelection();
   }
 
   updateStatBar(visibleParcels);
+  document.getElementById("filter-empty-state").style.display = visibleParcels.length === 0 ? "block" : "none";
+
+  const activeCount = [statusFilter, landuseFilter, yearFilter, preservationFilter].filter(v => v !== "all").length;
+  const badge = document.getElementById("filters-active-badge");
+  badge.textContent = activeCount;
+  badge.classList.toggle("visible", activeCount > 0);
+}
+
+function resetFilters() {
+  document.getElementById("filter-status").value = "all";
+  document.getElementById("filter-landuse").value = "all";
+  document.getElementById("filter-year").value = "all";
+  document.getElementById("filter-preservation").value = "all";
+  applyFilters();
 }
 
 function hasTruthyFlag(value) {
@@ -1241,7 +1487,185 @@ function capitalizeStatus(s) {
   return s.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
 }
 
+// ─────────────────────────────────────────────────────────────────
+// TOAST / DATA BANNER
+// ─────────────────────────────────────────────────────────────────
+let toastTimer = null;
+function showToast(message, duration = 3000) {
+  const el = document.getElementById("toast");
+  el.textContent = message;
+  el.classList.add("visible");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("visible"), duration);
+}
+
+function showDataBanner(message, variant) {
+  const banner = document.getElementById("data-warning-banner");
+  document.getElementById("data-warning-text").textContent = message;
+  document.getElementById("data-warning-title").textContent = variant === "info" ? "ℹ Notice" : "⚠ Notice";
+  banner.classList.toggle("info", variant === "info");
+  banner.classList.toggle("error", variant !== "info");
+  banner.style.display = "block";
+}
+
+// ─────────────────────────────────────────────────────────────────
+// VISITED-PARCEL TRACKING (local to this device — the real "status"
+// still comes from the sheet, which a coordinator updates later)
+// ─────────────────────────────────────────────────────────────────
+const VISITED_KEY = "cd11_visited_bbls";
+let visitedBBLs;
+try {
+  visitedBBLs = new Set(JSON.parse(localStorage.getItem(VISITED_KEY) || "[]"));
+} catch {
+  visitedBBLs = new Set();
+}
+
+function isVisited(bbl) {
+  return visitedBBLs.has(bbl);
+}
+
+function markVisited(bbl) {
+  if (visitedBBLs.has(bbl)) return;
+  visitedBBLs.add(bbl);
+  try { localStorage.setItem(VISITED_KEY, JSON.stringify([...visitedBBLs])); } catch {}
+}
+
+// ─────────────────────────────────────────────────────────────────
+// GEOLOCATION ("Find me")
+// ─────────────────────────────────────────────────────────────────
+function locateMe() {
+  if (!navigator.geolocation) {
+    showToast("Geolocation isn't available in this browser.");
+    return;
+  }
+  const btn = document.getElementById("locate-btn");
+  btn.classList.add("loading");
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      btn.classList.remove("loading");
+      btn.classList.add("active");
+      const { latitude, longitude, accuracy } = pos.coords;
+      if (userLocationMarker) map.removeLayer(userLocationMarker);
+      if (userAccuracyCircle) map.removeLayer(userAccuracyCircle);
+      userAccuracyCircle = L.circle([latitude, longitude], {
+        radius: accuracy, color: "#4F6EF7", weight: 1, fillOpacity: 0.08, interactive: false,
+      }).addTo(map);
+      userLocationMarker = L.circleMarker([latitude, longitude], {
+        radius: 8, fillColor: "#4F6EF7", color: "#fff", weight: 2, fillOpacity: 1, interactive: false,
+      }).addTo(map);
+      map.setView([latitude, longitude], 17);
+    },
+    (err) => {
+      btn.classList.remove("loading");
+      showToast(err.code === err.PERMISSION_DENIED
+        ? "Location access denied — enable it in your browser settings to use this."
+        : "Couldn't get your location. Try again.");
+    },
+    { enableHighAccuracy: true, timeout: 10000 }
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────
+// NEXT-PENDING NAVIGATION — jumps to the nearest currently-visible
+// pending parcel, so it also doubles as "walk toward the next one"
+// once you've centered the map on your real location.
+// ─────────────────────────────────────────────────────────────────
+function distanceMeters(lat1, lng1, lat2, lng2) {
+  const R = 6371000;
+  const toRad = (d) => (d * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1), dLng = toRad(lng2 - lng1);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+
+function jumpToNextPending() {
+  const center = map.getCenter();
+  let bestIdx = null, bestDist = Infinity;
+  parcels.forEach((p, i) => {
+    if (p.status !== "pending") return;
+    if (!clusterGroup.hasLayer(markers[i])) return;
+    if (i === selectedIdx) return;
+    const d = distanceMeters(center.lat, center.lng, p.lat, p.lng);
+    if (d < bestDist) { bestDist = d; bestIdx = i; }
+  });
+  if (bestIdx === null) {
+    showToast("No pending parcels match the current filters.");
+    return;
+  }
+  map.setView([parcels[bestIdx].lat, parcels[bestIdx].lng], Math.max(map.getZoom(), 17));
+  selectParcel(bestIdx);
+}
+
+// ─────────────────────────────────────────────────────────────────
+// ADDRESS / BBL SEARCH
+// ─────────────────────────────────────────────────────────────────
+function setupSearch() {
+  const input = document.getElementById("search-input");
+  const resultsEl = document.getElementById("search-results");
+  const clearBtn = document.getElementById("search-clear-btn");
+
+  const render = () => {
+    const query = input.value.trim().toLowerCase();
+    clearBtn.classList.toggle("visible", query.length > 0);
+
+    if (!query) {
+      resultsEl.classList.remove("visible");
+      resultsEl.innerHTML = "";
+      return;
+    }
+
+    const matches = parcels
+      .map((p, i) => ({ p, i }))
+      .filter(({ p }) => p.address.toLowerCase().includes(query) || p.bbl.includes(query))
+      .slice(0, 8);
+
+    if (!matches.length) {
+      resultsEl.innerHTML = `<div class="search-empty">No parcels match "${input.value.trim()}".</div>`;
+    } else {
+      resultsEl.innerHTML = matches.map(({ p, i }) =>
+        `<div class="search-result-item" data-idx="${i}">` +
+        `<span class="addr">${p.address}</span>BBL: ${p.bbl} · ${capitalizeStatus(p.status)}</div>`
+      ).join("");
+      resultsEl.querySelectorAll(".search-result-item").forEach((el) => {
+        el.addEventListener("click", () => selectSearchResult(parseInt(el.dataset.idx, 10)));
+      });
+    }
+    resultsEl.classList.add("visible");
+  };
+
+  input.addEventListener("input", render);
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      const first = resultsEl.querySelector(".search-result-item");
+      if (first) selectSearchResult(parseInt(first.dataset.idx, 10));
+    } else if (e.key === "Escape") {
+      clearSearch();
+    }
+  });
+  clearBtn.addEventListener("click", clearSearch);
+
+  function clearSearch() {
+    input.value = "";
+    render();
+    input.blur();
+  }
+}
+
+function selectSearchResult(idx) {
+  const parcel = parcels[idx];
+  if (!clusterGroup.hasLayer(markers[idx])) {
+    showToast("That parcel is hidden by the current filters.");
+    return;
+  }
+  document.getElementById("search-input").value = "";
+  document.getElementById("search-results").classList.remove("visible");
+  document.getElementById("search-clear-btn").classList.remove("visible");
+  map.setView([parcel.lat, parcel.lng], Math.max(map.getZoom(), 17));
+  selectParcel(idx);
+}
+
 initMap();
+setupSearch();
 </script>
 </body>
 </html>
